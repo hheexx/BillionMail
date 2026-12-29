@@ -1,8 +1,9 @@
 name: billionmail
 
 # NOTE (security maintenance fork):
-#  - Infra images (postgres/redis/roundcube/core) are pinned to patched tags and
-#    pulled from their registries as normal.
+#  - Infra images (postgres/redis/roundcube) are pinned to patched tags and
+#    pulled from their registries as normal. core stays on 4.9.3: 4.9.4 and 4.9.5
+#    only add aaPanel login.
 #  - postfix and dovecot are built from ./Dockerfiles/* so they pick up current
 #    Debian bookworm security packages. Upstream publishes no newer image for
 #    them, so a plain `docker compose pull` cannot patch them.
@@ -194,7 +195,7 @@ services:
             - webmail
 
     core-billionmail:
-      image: billionmail/core:4.9.5
+      image: billionmail/core:4.9.3
       hostname: core-manage
       depends_on:
         - pgsql-billionmail
