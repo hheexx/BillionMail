@@ -1,8 +1,21 @@
 name: billionmail
 
+# NOTE (security maintenance fork):
+#  - Infra images (postgres/redis/roundcube/core) are pinned to patched tags and
+#    pulled from their registries as normal.
+#  - The three internet-facing mail services (postfix/dovecot/rspamd) are built
+#    from ./Dockerfiles/* so they pick up current Debian bookworm security
+#    packages. Upstream publishes no newer image for them, so a plain
+#    `docker compose pull` cannot patch them.
+#    To rebuild with fresh packages (base image + apt layer):
+#        docker compose build --no-cache --pull postfix-billionmail dovecot-billionmail rspamd-billionmail
+#        docker compose up -d
+#    The ":patched" tag names do not exist upstream, so an accidental
+#    `docker compose pull` cannot overwrite your local builds.
+
 services:
     pgsql-billionmail:
-      image: postgres:17.4-alpine
+      image: postgres:17.12-alpine
       hostname: pgsql
       volumes:
         - ./postgresql-data:/var/lib/postgresql/data
@@ -21,7 +34,7 @@ services:
             - pgsql
 
     redis-billionmail:
-      image: redis:7.4.2-alpine
+      image: redis:7.4.12-alpine
       hostname: redis
       entrypoint: ["/bin/sh","/redis-conf.sh"]
       volumes:
@@ -41,7 +54,10 @@ services:
             - redis
 
     rspamd-billionmail:
-      image: billionmail/rspamd:1.2
+      build:
+        context: ./Dockerfiles/rspamd
+        pull: true
+      image: billionmail/rspamd:patched
       hostname: rspamd
       depends_on:
         - redis-billionmail
@@ -52,7 +68,7 @@ services:
       volumes:
         - ./conf/rspamd/local.d:/etc/rspamd/local.d
         - ./conf/rspamd/statistic.conf:/etc/rspamd/statistic.conf
-        - ./conf/rspamd/rspamd.conf:/etc/rspamd/rspamd.conf 
+        - ./conf/rspamd/rspamd.conf:/etc/rspamd/rspamd.conf
         - ./rspamd-data:/var/lib/rspamd
         - ./logs/rspamd:/var/log/rspamd
       restart: always
@@ -62,7 +78,10 @@ services:
             - rspamd
 
     dovecot-billionmail:
-      image: billionmail/dovecot:1.6
+      build:
+        context: ./Dockerfiles/dovecot
+        pull: true
+      image: billionmail/dovecot:patched
       hostname: dovecot
       depends_on:
         - pgsql-billionmail
@@ -104,7 +123,10 @@ services:
             - dovecot
 
     postfix-billionmail:
-      image: billionmail/postfix:1.6
+      build:
+        context: ./Dockerfiles/postfix
+        pull: true
+      image: billionmail/postfix:patched
       hostname: postfix
       depends_on:
         pgsql-billionmail:
@@ -142,7 +164,7 @@ services:
 
 
     webmail-billionmail:
-      image: roundcube/roundcubemail:1.6.11-fpm-alpine
+      image: roundcube/roundcubemail:1.6.22-fpm-alpine
       hostname: roundcube
       depends_on:
         - pgsql-billionmail
@@ -173,7 +195,7 @@ services:
             - webmail
 
     core-billionmail:
-      image: billionmail/core:4.9.3
+      image: billionmail/core:4.9.5
       hostname: core-manage
       depends_on:
         - pgsql-billionmail
@@ -220,4 +242,3 @@ networks:
       driver: default
       config:
         - subnet: ${IPV4_NETWORK:-172.66.1}.0/24
-
