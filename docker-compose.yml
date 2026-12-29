@@ -3,13 +3,15 @@ name: billionmail
 # NOTE (security maintenance fork):
 #  - Infra images (postgres/redis/roundcube/core) are pinned to patched tags and
 #    pulled from their registries as normal.
-#  - The three internet-facing mail services (postfix/dovecot/rspamd) are built
-#    from ./Dockerfiles/* so they pick up current Debian bookworm security
-#    packages. Upstream publishes no newer image for them, so a plain
-#    `docker compose pull` cannot patch them.
+#  - postfix and dovecot are built from ./Dockerfiles/* so they pick up current
+#    Debian bookworm security packages. Upstream publishes no newer image for
+#    them, so a plain `docker compose pull` cannot patch them.
 #    To rebuild with fresh packages (base image + apt layer):
-#        docker compose build --no-cache --pull postfix-billionmail dovecot-billionmail rspamd-billionmail
+#        docker compose build --no-cache --pull postfix-billionmail dovecot-billionmail
 #        docker compose up -d
+#  - rspamd stays on the published image: its Dockerfile downloads rspamd 3.11.1,
+#    which rspamd.com no longer hosts (404), so a local build fails. Moving to
+#    rspamd 4.x is a major upgrade and needs testing first.
 #    The ":patched" tag names do not exist upstream, so an accidental
 #    `docker compose pull` cannot overwrite your local builds.
 
@@ -54,10 +56,7 @@ services:
             - redis
 
     rspamd-billionmail:
-      build:
-        context: ./Dockerfiles/rspamd
-        pull: true
-      image: billionmail/rspamd:patched
+      image: billionmail/rspamd:1.2
       hostname: rspamd
       depends_on:
         - redis-billionmail
